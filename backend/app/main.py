@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.api import (
     activity,
+    auth,
     datasets,
     deployment,
     health,
@@ -115,6 +116,12 @@ app.include_router(
     activity.router,
     prefix="/api/v1/activity",
     tags=["activity"],
+)
+
+app.include_router(
+    auth.router,
+    prefix="/api/v1/auth",
+    tags=["authentication"],
 )
 
 @app.get("/")

@@ -111,3 +111,8 @@ yarl==1.24.5
 zipp==4.1.0
 
 python-multipart==0.0.32
+
+# M14: Authentication and password security
+PyJWT==2.15.1
+pwdlib[argon2]==0.4.2
+argon2-cffi==25.1.0
