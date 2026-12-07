@@ -2,19 +2,38 @@ from __future__ import annotations
 
 import csv
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import uuid4
+
+import pytest
 from fastapi.testclient import TestClient
 
+from backend.app.api.datasets import dataset_service
+from backend.app.core.auth import get_current_user
 from backend.app.db.session import get_session
 from backend.app.main import app
-import pytest
-
-from backend.app.api.datasets import dataset_service
-
-
 from backend.app.models.dataset import Dataset
 from backend.app.services.dataset_service import DatasetService
 
+
+@pytest.fixture(autouse=True)
+def authenticated_developer():
+    user = SimpleNamespace(
+        id=uuid4(),
+        email="integration-developer@example.com",
+        role="developer",
+        is_active=True,
+    )
+
+    previous_override = app.dependency_overrides.get(get_current_user)
+    app.dependency_overrides[get_current_user] = lambda: user
+
+    yield
+
+    if previous_override is None:
+        app.dependency_overrides.pop(get_current_user, None)
+    else:
+        app.dependency_overrides[get_current_user] = previous_override
 
 def write_csv(path: Path, rows: list[dict[str, str]]) -> None:
     """Write test rows to a temporary CSV file."""

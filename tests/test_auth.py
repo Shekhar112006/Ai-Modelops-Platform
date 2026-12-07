@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
+from unittest.mock import AsyncMock, Mock
 
 import jwt
 import pytest
@@ -95,6 +96,9 @@ def make_session(user):
     session = SimpleNamespace()
     result = SimpleNamespace(scalar_one_or_none=lambda: user)
     session.execute = AsyncMock(return_value=result)
+    session.add = Mock()
+    session.flush = AsyncMock()
+    session.commit = AsyncMock()
     return session
 
 

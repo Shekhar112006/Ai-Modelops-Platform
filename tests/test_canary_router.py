@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from model_router import main as router_main
 from model_router.main import app
+from backend.app.core.auth import get_current_user
 
 
 client = TestClient(app)

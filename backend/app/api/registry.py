@@ -19,6 +19,18 @@ from backend.app.services.registry_service import (
     RegistryVersionNotFoundError,
 )
 
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, status
+
+from backend.app.core.auth import require_roles
+from backend.app.models.user import User
+
+AuthenticatedUser = Annotated[
+    User,
+    Depends(require_roles("viewer", "developer", "admin")),
+]
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
@@ -30,7 +42,9 @@ registry_service = RegistryService()
     "/models",
     response_model=RegistryModelListRead,
 )
-async def list_registered_models() -> RegistryModelListRead:
+async def list_registered_models(
+    current_user: AuthenticatedUser,
+) -> RegistryModelListRead:
     """List registered models and their aliases."""
 
     try:
@@ -65,6 +79,7 @@ async def list_registered_models() -> RegistryModelListRead:
 )
 async def list_model_versions(
     model_name: str,
+    current_user: AuthenticatedUser,
 ) -> RegistryVersionListRead:
     """List versions of a registered model."""
 
@@ -110,6 +125,7 @@ async def list_model_versions(
 async def get_model_version(
     model_name: str,
     version: str,
+    current_user: AuthenticatedUser,
 ) -> ModelVersionRead:
     """Return details of one registered model version."""
 

@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from uuid import UUID
-
+from uuid import UUID, uuid4
 import pytest
 
 from fastapi.testclient import TestClient
@@ -19,10 +18,30 @@ from backend.app.repositories.project_repository import ProjectRepository
 from backend.app.services.deployment_service import DeploymentService
 from model_router import main as router_main
 from model_router import selector as selector_module
+from backend.app.core.auth import get_current_user
 
 
 client = TestClient(app)
 router_client = TestClient(router_main.app)
+
+@pytest.fixture(autouse=True)
+def authenticated_developer():
+    user = SimpleNamespace(
+        id=uuid4(),
+        email="integration-developer@example.com",
+        role="developer",
+        is_active=True,
+    )
+
+    previous_override = app.dependency_overrides.get(get_current_user)
+    app.dependency_overrides[get_current_user] = lambda: user
+
+    yield
+
+    if previous_override is None:
+        app.dependency_overrides.pop(get_current_user, None)
+    else:
+        app.dependency_overrides[get_current_user] = previous_override
 
 MODEL_NAME = "demo-classifier"
 STABLE_VERSION = "4"

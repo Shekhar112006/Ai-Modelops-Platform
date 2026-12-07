@@ -3,6 +3,11 @@ from __future__ import annotations
 import logging
 from time import perf_counter
 
+from typing import Annotated
+from fastapi import Depends
+from backend.app.core.auth import require_roles
+from backend.app.models.user import User
+
 import httpx
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, ValidationError
@@ -14,6 +19,11 @@ from backend.app.schemas.prediction import PredictionCreate, PredictionRead
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+AuthenticatedUser = Annotated[
+    User,
+    Depends(require_roles("viewer", "developer", "admin")),
+]
 
 
 class ModelServerPrediction(BaseModel):
@@ -48,6 +58,7 @@ def record_outcome(
 )
 async def create_prediction(
     payload: PredictionCreate,
+    current_user: AuthenticatedUser,
 ) -> PredictionRead:
     """Forward a validated feature vector to the model server."""
 

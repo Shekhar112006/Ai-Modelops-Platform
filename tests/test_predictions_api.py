@@ -1,5 +1,12 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+
+from backend.app.core.auth import get_current_user
+
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from fastapi.testclient import TestClient
@@ -7,6 +14,61 @@ from fastapi.testclient import TestClient
 from backend.app.main import app
 
 client = TestClient(app)
+
+@pytest.fixture(autouse=True)
+def authenticated_developer():
+    user = SimpleNamespace(
+        id=uuid4(),
+        email="developer@example.com",
+        role="developer",
+        is_active=True,
+    )
+
+    app.dependency_overrides[get_current_user] = lambda: user
+
+    yield
+
+    app.dependency_overrides.pop(get_current_user, None)
+
+
+@pytest.mark.parametrize("role", ["viewer", "developer", "admin"])
+def test_all_authenticated_roles_can_make_predictions(role):
+    user = SimpleNamespace(
+        id=uuid4(),
+        email=f"{role}@example.com",
+        role=role,
+        is_active=True,
+    )
+
+    app.dependency_overrides[get_current_user] = lambda: user
+    mock_client = mocked_http_client()
+
+    try:
+        with patch(
+            "backend.app.api.predictions.httpx.AsyncClient",
+            return_value=mock_client,
+        ):
+            response = client.post(
+                "/api/v1/predictions",
+                json={"features": VALID_FEATURES},
+            )
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+    assert response.status_code == 200
+    mock_client.post.assert_awaited_once()
+
+
+def test_prediction_requires_authentication():
+    app.dependency_overrides.pop(get_current_user, None)
+
+    response = client.post(
+        "/api/v1/predictions",
+        json={"features": VALID_FEATURES},
+    )
+
+    assert response.status_code == 401
+
 
 VALID_FEATURES = [0.0] * 10
 

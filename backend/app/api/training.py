@@ -6,7 +6,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.core.auth import require_roles
 from backend.app.db.session import get_session
+from backend.app.models.user import User
 from backend.app.schemas.training_job import (
     TrainingJobCreate,
     TrainingJobRead,
@@ -24,6 +26,16 @@ SessionDep = Annotated[
     Depends(get_session),
 ]
 
+DeveloperOrAdmin = Annotated[
+    User,
+    Depends(require_roles("developer", "admin")),
+]
+
+AuthenticatedUser = Annotated[
+    User,
+    Depends(require_roles("viewer", "developer", "admin")),
+]
+
 training_service = TrainingService()
 
 
@@ -36,6 +48,7 @@ async def create_training_job(
     project_id: UUID,
     payload: TrainingJobCreate,
     session: SessionDep,
+    current_user: DeveloperOrAdmin,
 ) -> TrainingJobRead:
     """Queue an asynchronous model training job."""
 
@@ -62,6 +75,7 @@ async def create_training_job(
 async def get_training_job(
     job_id: UUID,
     session: SessionDep,
+    current_user: AuthenticatedUser,
 ) -> TrainingJobRead:
     """Return the current state of a training job."""
 
@@ -86,6 +100,7 @@ async def get_training_job(
 async def list_training_jobs(
     project_id: UUID,
     session: SessionDep,
+    current_user: AuthenticatedUser,
 ) -> list[TrainingJobRead]:
     """List training jobs for a project."""
 

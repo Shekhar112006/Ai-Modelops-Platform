@@ -5,22 +5,25 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.core.auth import require_roles
 from backend.app.db.session import get_session
-from backend.app.schemas.project import (
-    ProjectCreate,
-    ProjectRead,
-)
+from backend.app.models.user import User
+from backend.app.schemas.project import ProjectCreate, ProjectRead
 from backend.app.services.project_service import (
     ProjectAlreadyExistsError,
     ProjectService,
 )
 
-
 router = APIRouter()
 
-SessionDep = Annotated[
-    AsyncSession,
-    Depends(get_session),
+SessionDep = Annotated[AsyncSession, Depends(get_session)]
+DeveloperOrAdmin = Annotated[
+    User,
+    Depends(require_roles("developer", "admin")),
+]
+AuthenticatedUser = Annotated[
+    User,
+    Depends(require_roles("viewer", "developer", "admin")),
 ]
 
 project_service = ProjectService()
@@ -34,16 +37,14 @@ project_service = ProjectService()
 async def create_project(
     payload: ProjectCreate,
     session: SessionDep,
+    current_user: DeveloperOrAdmin,
 ) -> ProjectRead:
-    """Create a new ModelOps project."""
-
     try:
         project = await project_service.create_project(
             session=session,
             name=payload.name,
             description=payload.description,
         )
-
     except ProjectAlreadyExistsError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -53,15 +54,11 @@ async def create_project(
     return ProjectRead.model_validate(project)
 
 
-@router.get(
-    "",
-    response_model=list[ProjectRead],
-)
+@router.get("", response_model=list[ProjectRead])
 async def list_projects(
     session: SessionDep,
+    current_user: AuthenticatedUser,
 ) -> list[ProjectRead]:
-    """Return all ModelOps projects."""
-
     projects = await project_service.list_projects(session)
 
     return [

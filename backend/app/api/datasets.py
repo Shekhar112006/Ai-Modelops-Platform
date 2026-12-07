@@ -15,7 +15,9 @@ from fastapi import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.core.auth import require_roles
 from backend.app.db.session import get_session
+from backend.app.models.user import User
 from backend.app.schemas.dataset import (
     DatasetPreview,
     DatasetRead,
@@ -30,7 +32,18 @@ from backend.app.services.dataset_service import (
 
 
 router = APIRouter()
+
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
+
+DeveloperOrAdmin = Annotated[
+    User,
+    Depends(require_roles("developer", "admin")),
+]
+
+AuthenticatedUser = Annotated[
+    User,
+    Depends(require_roles("viewer", "developer", "admin")),
+]
 
 dataset_service = DatasetService()
 
@@ -44,6 +57,7 @@ async def upload_dataset(
     project_id: UUID,
     session: SessionDep,
     file: Annotated[UploadFile, File()],
+    current_user: DeveloperOrAdmin,
     name: Annotated[str | None, Form()] = None,
 ) -> DatasetRead:
     """Upload and register a validated CSV dataset."""
@@ -76,6 +90,7 @@ async def upload_dataset(
 async def list_project_datasets(
     project_id: UUID,
     session: SessionDep,
+    current_user: AuthenticatedUser,
 ) -> list[DatasetRead]:
     """List datasets associated with one project."""
 
@@ -102,6 +117,7 @@ async def list_project_datasets(
 )
 async def list_datasets(
     session: SessionDep,
+    current_user: AuthenticatedUser,
 ) -> list[DatasetRead]:
     """List datasets across all projects."""
 
@@ -120,6 +136,7 @@ async def list_datasets(
 async def get_dataset(
     dataset_id: UUID,
     session: SessionDep,
+    current_user: AuthenticatedUser,
 ) -> DatasetRead:
     """Return metadata for one dataset."""
 
@@ -144,6 +161,7 @@ async def get_dataset(
 async def preview_dataset(
     dataset_id: UUID,
     session: SessionDep,
+    current_user: AuthenticatedUser,
     limit: Annotated[int, Query(ge=1, le=100)] = 10,
 ) -> DatasetPreview:
     """Return a bounded preview of a stored CSV dataset."""
@@ -174,6 +192,7 @@ async def preview_dataset(
         preview_limit=limit,
     )
 
+
 @router.get(
     "/datasets/{dataset_id}/validate",
     response_model=DatasetValidationReport,
@@ -181,6 +200,7 @@ async def preview_dataset(
 async def validate_dataset(
     dataset_id: UUID,
     session: SessionDep,
+    current_user: AuthenticatedUser,
 ) -> DatasetValidationReport:
     """Return a data-quality and profiling report for a dataset."""
 

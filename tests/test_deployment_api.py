@@ -15,10 +15,29 @@ from backend.app.services.deployment_service import (
     DeploymentModelNotFoundError,
     DeploymentService,
 )
+from backend.app.core.auth import get_current_user
 
 
 client = TestClient(app)
 
+@pytest.fixture(autouse=True)
+def authenticated_developer():
+    user = SimpleNamespace(
+        id=uuid4(),
+        email="integration-developer@example.com",
+        role="developer",
+        is_active=True,
+    )
+
+    previous_override = app.dependency_overrides.get(get_current_user)
+    app.dependency_overrides[get_current_user] = lambda: user
+
+    yield
+
+    if previous_override is None:
+        app.dependency_overrides.pop(get_current_user, None)
+    else:
+        app.dependency_overrides[get_current_user] = previous_override
 
 @pytest.fixture
 def mock_mlflow_registry(monkeypatch) -> None:
