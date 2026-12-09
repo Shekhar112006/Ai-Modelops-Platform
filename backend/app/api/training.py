@@ -13,8 +13,10 @@ from backend.app.schemas.training_job import (
     TrainingJobCreate,
     TrainingJobRead,
 )
+from backend.app.services.dataset_service import DatasetNotFoundError
 from backend.app.services.training_service import (
     ProjectNotFoundError,
+    TrainingDatasetError,
     TrainingService,
 )
 
@@ -57,11 +59,18 @@ async def create_training_job(
             session=session,
             project_id=project_id,
             workload=payload.workload,
+            dataset_id=payload.dataset_id,
         )
 
-    except ProjectNotFoundError as exc:
+    except (ProjectNotFoundError, DatasetNotFoundError) as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+
+    except TrainingDatasetError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
 

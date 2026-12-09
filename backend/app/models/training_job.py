@@ -35,6 +35,13 @@ class TrainingJob(Base):
         index=True,
     )
 
+    dataset_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("datasets.id", name="fk_training_jobs_dataset_id_datasets"),
+        nullable=True,
+        index=True,
+    )
+
     workload: Mapped[str] = mapped_column(
         String(120),
         nullable=False,

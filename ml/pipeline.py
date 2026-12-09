@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from ml.governance.model_selector import (
     evaluate_candidates,
     select_best_candidate,
@@ -12,15 +14,25 @@ from ml.registry.model_registry import (
 from ml.training.train_candidates import train_candidates
 
 
-def run_model_selection_pipeline() -> dict[str,object]:
+def run_model_selection_pipeline(
+    dataset_path: Path | None = None,
+    dataset_id: str | None = None,
+    dataset_sha256: str | None = None,
+) -> dict[str, object]:
     """Train candidates, apply the quality gate, and register the winner."""
 
     print("=" * 70)
     print("AI ModelOps - Automated Model Selection Pipeline")
     print("=" * 70)
 
-    candidates = train_candidates()
-
+    if dataset_path is None:
+        candidates = train_candidates()
+    else:
+        candidates = train_candidates(
+            dataset_path=dataset_path,
+            dataset_id=dataset_id,
+            dataset_sha256=dataset_sha256,
+        )
     policy = QualityPolicy(
         minimum_f1=0.90,
         minimum_roc_auc=0.90,
@@ -87,6 +99,7 @@ def run_model_selection_pipeline() -> dict[str,object]:
         "model_id": selected.model_id,
         "candidate": selected.candidate,
         "metrics": selected.metrics,
+        "quality_gate_passed": True,
     }
 
 

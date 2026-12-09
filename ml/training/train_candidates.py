@@ -1,17 +1,18 @@
-from __future__ import annotations
-
 import json
 from datetime import datetime, timezone
 from pathlib import Path
 
 import mlflow
 import mlflow.sklearn
+import numpy as np
+import pandas as pd
 from joblib import dump
 
 from ml.training.candidates import get_model_candidates
 from ml.training.evaluate import evaluate_classifier
 from ml.training.preprocess import split_dataset
 from ml.workloads.demo.dataset import (
+    FEATURE_COLUMNS,
     TARGET_COLUMN,
     generate_dataset,
 )
@@ -32,7 +33,63 @@ MODEL_DIR = PROJECT_ROOT / "models" / "candidates"
 EXPERIMENT_NAME = "demo-classification"
 
 
-def train_candidates() -> list[dict[str, object]]:
+def load_uploaded_dataset(dataset_path: Path) -> pd.DataFrame:
+    """Load and validate an uploaded classification dataset."""
+
+    dataset = pd.read_csv(dataset_path)
+
+    expected_columns = FEATURE_COLUMNS + [TARGET_COLUMN]
+
+    if (
+        len(dataset.columns) != len(expected_columns)
+        or set(dataset.columns) != set(expected_columns)
+    ):
+        raise ValueError(
+            "Uploaded dataset must contain exactly these columns: "
+            f"{expected_columns}"
+        )
+
+    dataset = dataset[expected_columns].copy()
+
+    if dataset.isnull().any().any():
+        raise ValueError("Uploaded dataset contains missing values.")
+
+    dataset[FEATURE_COLUMNS] = dataset[
+        FEATURE_COLUMNS
+    ].apply(pd.to_numeric, errors="raise")
+
+    if not np.isfinite(
+        dataset[FEATURE_COLUMNS].to_numpy(dtype=float)
+    ).all():
+        raise ValueError(
+            "Uploaded dataset contains non-finite feature values."
+        )
+
+    dataset[TARGET_COLUMN] = pd.to_numeric(
+        dataset[TARGET_COLUMN],
+        errors="raise",
+    )
+
+    if set(dataset[TARGET_COLUMN].unique()) != {0, 1}:
+        raise ValueError(
+            "Target column must contain exactly binary labels 0 and 1."
+        )
+
+    class_counts = dataset[TARGET_COLUMN].value_counts()
+
+    if len(dataset) < 10 or class_counts.min() < 2:
+        raise ValueError(
+            "Uploaded dataset must contain at least 10 rows "
+            "and at least 2 samples per target class."
+        )
+
+    return dataset
+
+def train_candidates(
+    dataset_path: Path | None = None,
+    dataset_id: str | None = None,
+    dataset_sha256: str | None = None,
+) -> list[dict[str, object]]:
     """Train and track every configured model candidate."""
 
     mlflow.set_experiment(EXPERIMENT_NAME)
@@ -43,11 +100,63 @@ def train_candidates() -> list[dict[str, object]]:
 
     print("\n[1/4] Preparing dataset...")
 
-    dataset = generate_dataset(
-        output_path=RAW_DATA_PATH,
-        n_samples=5000,
-        random_state=42,
-    )
+    if dataset_path is None:
+        dataset = generate_dataset(
+            output_path=RAW_DATA_PATH,
+            n_samples=5000,
+            random_state=42,
+        )
+        dataset_version = "D1"
+    else:
+        dataset = load_uploaded_dataset(dataset_path)
+        dataset_version = dataset_sha256 or dataset_id or "uploaded"
+
+        expected_columns = FEATURE_COLUMNS + [TARGET_COLUMN]
+
+        if (
+            len(dataset.columns) != len(expected_columns)
+            or set(dataset.columns) != set(expected_columns)
+        ):
+            raise ValueError(
+                "Uploaded dataset must contain exactly these columns: "
+                f"{expected_columns}"
+            )
+
+        dataset = dataset[expected_columns].copy()
+
+        if dataset.isnull().any().any():
+            raise ValueError(
+                "Uploaded dataset contains missing values."
+            )
+
+        dataset[FEATURE_COLUMNS] = dataset[
+            FEATURE_COLUMNS
+        ].apply(pd.to_numeric, errors="raise")
+
+        if not np.isfinite(
+            dataset[FEATURE_COLUMNS].to_numpy(dtype=float)
+        ).all():
+            raise ValueError(
+                "Uploaded dataset contains non-finite feature values."
+            )
+
+        dataset[TARGET_COLUMN] = pd.to_numeric(
+            dataset[TARGET_COLUMN],
+            errors="raise",
+        )
+
+        if set(dataset[TARGET_COLUMN].unique()) != {0, 1}:
+            raise ValueError(
+                "Target column must contain exactly binary labels 0 and 1."
+            )
+
+        class_counts = dataset[TARGET_COLUMN].value_counts()
+
+        if len(dataset) < 10 or class_counts.min() < 2:
+            raise ValueError(
+                "Uploaded dataset must contain at least 10 rows "
+                "and at least 2 samples per target class."
+            )
 
     print(f"Dataset shape: {dataset.shape}")
 
@@ -85,7 +194,7 @@ def train_candidates() -> list[dict[str, object]]:
 
             mlflow.log_params(
                 {
-                    "dataset_version": "D1",
+                    "dataset_version": dataset_version,
                     "test_size": 0.2,
                     "random_state": 42,
                 }
@@ -110,7 +219,9 @@ def train_candidates() -> list[dict[str, object]]:
                 {
                     "workload": "demo-classification",
                     "model_candidate": candidate.name,
-                    "dataset_version": "D1",
+                    "dataset_version": dataset_version,
+                    "dataset_id": dataset_id or "demo",
+                    "dataset_sha256": dataset_sha256 or "generated",
                     "pipeline_version": "v2",
                 }
             )
@@ -134,7 +245,9 @@ def train_candidates() -> list[dict[str, object]]:
                 "run_id": run.info.run_id,
                 "model_id": model_info.model_id,
                 "metrics": metrics,
-                "dataset_version": "D1",
+                "dataset_version": dataset_version,
+                "dataset_id": dataset_id,
+                "dataset_sha256": dataset_sha256,
                 "created_at": datetime.now(
                     timezone.utc
                 ).isoformat(),

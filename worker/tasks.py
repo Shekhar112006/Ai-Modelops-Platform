@@ -4,6 +4,10 @@ import logging
 from datetime import datetime, timezone
 from uuid import UUID
 
+from sqlalchemy import select
+
+from backend.app.models.drift_event import DriftEvent
+
 from worker.celery_app import celery_app
 from worker import task_metrics
 
@@ -11,8 +15,37 @@ from backend.app.db.sync_session import get_session
 from backend.app.models.training_job import TrainingJob
 from ml.pipeline import run_model_selection_pipeline
 
+from backend.app.models.dataset import Dataset
+from backend.app.services.dataset_service import DatasetService
+
 
 logger = logging.getLogger(__name__)
+
+def update_drift_event_status(
+    session,
+    job_id: UUID,
+    status: str,
+    error_message: str | None = None,
+) -> None:
+    """Update the drift event associated with a training job."""
+
+    result = session.execute(
+        select(DriftEvent).where(
+            DriftEvent.training_job_id == job_id
+        )
+    )
+    event = result.scalar_one_or_none()
+
+    if event is None:
+        return
+
+    event.status = status
+
+    event.error_message = (
+        error_message[:4000]
+        if error_message
+        else None
+    )
 
 
 @celery_app.task(
@@ -51,7 +84,44 @@ def run_training_job(
         job.started_at = datetime.now(timezone.utc)
         session.commit()
 
-        result = run_model_selection_pipeline()
+        if job.dataset_id is None:
+            # Preserve existing demo training for jobs without an upload.
+            result = run_model_selection_pipeline()
+        else:
+            dataset = session.get(
+                Dataset,
+                job.dataset_id,
+            )
+
+            if dataset is None:
+                raise ValueError(
+                    f"Dataset '{job.dataset_id}' was not found."
+                )
+
+            if dataset.project_id != job.project_id:
+                raise ValueError(
+                    "Training dataset does not belong to the job project."
+                )
+
+            if dataset.status != "ready":
+                raise ValueError(
+                    "Training dataset is not ready."
+                )
+
+            dataset_path = DatasetService().resolve_dataset_path(
+                dataset
+            )
+
+            result = run_model_selection_pipeline(
+                dataset_path=dataset_path,
+                dataset_id=str(dataset.id),
+                dataset_sha256=dataset.sha256,
+            )
+        if result.get("quality_gate_passed") is not True:
+            raise ValueError(
+                "Training pipeline did not confirm that the quality gate passed."
+            )
+
 
         # Persist the selected model details.
         job.selected_model_name = str(
@@ -80,12 +150,11 @@ def run_training_job(
             for name, value in raw_metrics.items()
         }
 
-        # A selected candidate means the pipeline passed its quality gate.
-        job.quality_gate_passed = True
+        job.quality_gate_passed = result["quality_gate_passed"]
 
         job.status = "succeeded"
         job.completed_at = datetime.now(timezone.utc)
-
+        update_drift_event_status(session, job.id, status="completed")
         session.commit()
 
         logger.info(
@@ -125,6 +194,13 @@ def run_training_job(
             ]
             job.completed_at = datetime.now(
                 timezone.utc
+            )
+
+            update_drift_event_status(
+                session,
+                job.id,
+                status="failed",
+                error_message=job.error_message,
             )
 
             session.commit()

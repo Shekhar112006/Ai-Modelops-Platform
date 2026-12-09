@@ -14,6 +14,7 @@ class TrainingJobCreate(BaseModel):
         min_length=1,
         max_length=120,
     )
+    dataset_id: UUID | None = None
 
 
 class TrainingJobRead(BaseModel):
@@ -25,6 +26,7 @@ class TrainingJobRead(BaseModel):
 
     id: UUID
     project_id: UUID
+    dataset_id: UUID | None = None
     workload: str
     status: str
     celery_task_id: str | None

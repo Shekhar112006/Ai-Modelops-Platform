@@ -12,6 +12,7 @@ from backend.app.api import (
     auth,
     datasets,
     deployment,
+    drift,
     health,
     projects,
     predictions,
@@ -87,6 +88,12 @@ app.include_router(
     training.router,
     prefix="/api/v1",
     tags=["training"],
+)
+
+app.include_router(
+    drift.router,
+    prefix="/api/v1",
+    tags=["drift"],
 )
 
 app.include_router(

@@ -63,6 +63,8 @@ class ColumnProfilingState:
         self.invalid_numeric_count = 0
         self.invalid_numeric_examples: list[str] = []
 
+
+
     def add_value(self, value: str) -> None:
         value = value.strip()
         self.value_count += 1
@@ -146,6 +148,21 @@ class DatasetService:
             if max_upload_bytes is not None
             else settings.dataset_max_upload_bytes
         )
+
+    def resolve_dataset_path(self, dataset: Dataset) -> Path:
+        """Resolve a stored dataset path within the configured storage directory."""
+
+        file_path = Path(dataset.storage_path).resolve()
+
+        if (
+            file_path.parent != self.storage_dir
+            or not file_path.is_file()
+        ):
+            raise DatasetValidationError(
+                "The stored dataset file is missing or unavailable."
+            )
+
+        return file_path
 
     async def upload_dataset(
         self,
@@ -413,15 +430,7 @@ class DatasetService:
                 f"{settings.dataset_preview_max_rows}."
             )
 
-        file_path = Path(dataset.storage_path).resolve()
-
-        if (
-            file_path.parent != self.storage_dir
-            or not file_path.is_file()
-        ):
-            raise DatasetValidationError(
-                "The stored dataset file is missing or unavailable."
-            )
+        file_path = self.resolve_dataset_path(dataset)
 
         rows: list[dict[str, str | None]] = []
 
@@ -566,15 +575,7 @@ class DatasetService:
         """Build a read-only data-quality and profiling report."""
         dataset = await self.get_dataset(session, dataset_id)
 
-        file_path = Path(dataset.storage_path).resolve()
-
-        if (
-            file_path.parent != self.storage_dir
-            or not file_path.is_file()
-        ):
-            raise DatasetValidationError(
-                "The stored dataset file is missing or unavailable."
-            )
+        file_path = self.resolve_dataset_path(dataset)
 
         try:
             with file_path.open(
