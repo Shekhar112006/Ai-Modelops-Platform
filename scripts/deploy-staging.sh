@@ -15,6 +15,7 @@ show_help() {
     cat <<'HELP'
 Usage:
   ./scripts/deploy-staging.sh
+  ./scripts/deploy-staging.sh --local-image
   ./scripts/deploy-staging.sh --image GHCR_IMAGE
 
 Optional environment variables:
@@ -25,7 +26,8 @@ Optional environment variables:
   CANDIDATE_PORT          Temporary candidate port (default: 8007)
   HEALTH_ATTEMPTS         Health-check attempts (default: 30)
 
-Without --image, the script builds the image specified by VERSION.
+By default, the script builds the image specified by VERSION.
+With --local-image, it reuses and validates the existing local image.
 With --image, it pulls a semantic-versioned image from this project's
 GHCR repository and verifies its version and source metadata.
 
@@ -35,6 +37,7 @@ HELP
 }
 
 IMAGE_OVERRIDE=""
+USE_LOCAL_IMAGE=0
 
 while [[ "$#" -gt 0 ]]; do
     case "$1" in
@@ -42,8 +45,16 @@ while [[ "$#" -gt 0 ]]; do
             show_help
             exit 0
             ;;
+        --local-image)
+            if [[ -n "$IMAGE_OVERRIDE" || "$USE_LOCAL_IMAGE" -eq 1 ]]; then
+                echo "ERROR: Choose only one image mode." >&2
+                exit 2
+            fi
+            USE_LOCAL_IMAGE=1
+            shift
+            ;;
         --image)
-            if [[ "$#" -lt 2 || -z "$2" || -n "$IMAGE_OVERRIDE" ]]; then
+            if [[ "$#" -lt 2 || -z "$2" || -n "$IMAGE_OVERRIDE" || "$USE_LOCAL_IMAGE" -eq 1 ]]; then
                 echo "ERROR: --image requires exactly one image reference." >&2
                 exit 2
             fi
@@ -204,6 +215,10 @@ echo
 if [[ -n "$IMAGE_OVERRIDE" ]]; then
     echo "=== Pulling requested GHCR image ==="
     docker pull "$IMAGE"
+elif [[ "$USE_LOCAL_IMAGE" -eq 1 ]]; then
+    echo "=== Reusing existing local image ==="
+    docker image inspect "$IMAGE" >/dev/null 2>&1 \
+        || fail "Local image '${IMAGE}' does not exist. Build it first."
 else
     echo "=== Building versioned local image ==="
 
@@ -367,7 +382,7 @@ docker rm -f "$CANDIDATE_CONTAINER" >/dev/null
 docker run -d \
     --name "$STAGING_CONTAINER" \
     --restart unless-stopped \
-    -p "${STAGING_PORT}:8000" \
+    -p "127.0.0.1:${STAGING_PORT}:8000" \
     --add-host host.docker.internal:host-gateway \
     -e "MLFLOW_TRACKING_URI=${MLFLOW_TRACKING_URI}" \
     -e "MODEL_NAME=${MODEL_NAME}" \

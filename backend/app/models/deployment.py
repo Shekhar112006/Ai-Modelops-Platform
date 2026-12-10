@@ -3,7 +3,16 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, Uuid, func
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+    Uuid,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.db.base import Base
@@ -19,6 +28,10 @@ class Deployment(Base):
             "traffic_percentage >= 0 AND traffic_percentage <= 100",
             name="ck_deployments_traffic_percentage",
         ),
+        UniqueConstraint(
+            "training_job_id",
+            name="uq_deployments_training_job_id",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(
@@ -32,6 +45,12 @@ class Deployment(Base):
         ForeignKey("projects.id"),
         nullable=False,
         index=True,
+    )
+
+    training_job_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("training_jobs.id"),
+        nullable=True,
     )
 
     model_name: Mapped[str] = mapped_column(

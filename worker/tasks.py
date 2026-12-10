@@ -18,6 +18,10 @@ from ml.pipeline import run_model_selection_pipeline
 from backend.app.models.dataset import Dataset
 from backend.app.services.dataset_service import DatasetService
 
+from backend.app.services.staging_deployment_service import (
+    deploy_drift_retraining_to_staging,
+)
+
 
 logger = logging.getLogger(__name__)
 
@@ -156,6 +160,35 @@ def run_training_job(
         job.completed_at = datetime.now(timezone.utc)
         update_drift_event_status(session, job.id, status="completed")
         session.commit()
+
+        # Staging is a separate lifecycle from training.
+        # Only drift-triggered retraining may deploy automatically.
+        if job.workload == "drift-retraining":
+            try:
+                deployment = deploy_drift_retraining_to_staging(
+                    session,
+                    job,
+                )
+
+                logger.info(
+                    "Drift-retraining staging deployment processed",
+                    extra={
+                        "event": "drift_retraining_staging_processed",
+                        "job_id": job_id,
+                        "deployment_id": str(deployment.id),
+                        "deployment_status": deployment.status,
+                    },
+                )
+
+            except Exception:
+                logger.exception(
+                    "Training succeeded, but automated staging deployment "
+                    "did not complete",
+                    extra={
+                        "event": "drift_retraining_staging_failed",
+                        "job_id": job_id,
+                    },
+                )
 
         logger.info(
             "Training job completed",

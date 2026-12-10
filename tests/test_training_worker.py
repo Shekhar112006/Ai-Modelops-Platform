@@ -52,12 +52,14 @@ def setup_worker(
     dataset_id=None,
     dataset=None,
     drift_event=None,
+    workload="demo-classification",
 ):
     job = SimpleNamespace(
         id=uuid4(),
         project_id=uuid4(),
         dataset_id=dataset_id,
         status="queued",
+        workload=workload,
         started_at=None,
         completed_at=None,
         selected_model_name=None,
@@ -297,4 +299,79 @@ def test_worker_rejects_unconfirmed_quality_gate(
     assert job.status == "failed"
     assert job.quality_gate_passed is None
     assert job.error_message is not None
+    assert session.closed
+
+
+def test_ordinary_training_does_not_trigger_staging(monkeypatch):
+    job, session, pipeline = setup_worker(monkeypatch)
+
+    staging = Mock()
+    monkeypatch.setattr(
+        task_module,
+        "deploy_drift_retraining_to_staging",
+        staging,
+    )
+
+    execute_task(job)
+
+    staging.assert_not_called()
+    assert job.status == "succeeded"
+    assert session.closed
+
+
+def test_drift_retraining_triggers_staging(monkeypatch):
+    job, session, pipeline = setup_worker(
+        monkeypatch,
+        workload="drift-retraining",
+    )
+
+    deployment = SimpleNamespace(
+        id=uuid4(),
+        status="staging",
+    )
+    staging = Mock(return_value=deployment)
+
+    monkeypatch.setattr(
+        task_module,
+        "deploy_drift_retraining_to_staging",
+        staging,
+    )
+
+    result = execute_task(job)
+
+    staging.assert_called_once_with(session, job)
+    assert result["quality_gate_passed"] is True
+    assert job.status == "succeeded"
+    assert session.closed
+
+
+def test_staging_failure_does_not_fail_successful_training(monkeypatch):
+    drift_event = SimpleNamespace(
+        training_job_id=None,
+        status="queued",
+        error_message=None,
+    )
+
+    job, session, pipeline = setup_worker(
+        monkeypatch,
+        drift_event=drift_event,
+        workload="drift-retraining",
+    )
+
+    staging = Mock(
+        side_effect=RuntimeError("Staging deployment failed.")
+    )
+
+    monkeypatch.setattr(
+        task_module,
+        "deploy_drift_retraining_to_staging",
+        staging,
+    )
+
+    result = execute_task(job)
+
+    staging.assert_called_once_with(session, job)
+    assert result["quality_gate_passed"] is True
+    assert job.status == "succeeded"
+    assert drift_event.status == "completed"
     assert session.closed
