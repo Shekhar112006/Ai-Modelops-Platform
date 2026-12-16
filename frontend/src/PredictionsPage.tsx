@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import './PredictionsPage.css'
+import { apiFetch } from './api'
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
@@ -77,7 +78,7 @@ function PredictionsPage() {
     setResult(null)
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/predictions`, {
+      const response = await apiFetch(`${API_BASE_URL}/api/v1/predictions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

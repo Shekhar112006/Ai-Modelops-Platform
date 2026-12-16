@@ -1,4 +1,12 @@
 import { useEffect, useState } from 'react'
+import {
+  apiFetch,
+  getCurrentUser,
+  getToken,
+  login,
+  logout,
+  type AuthUser,
+} from './api'
 import ProjectsPage from './ProjectsPage'
 import TrainingJobsPage from './TrainingJobsPage'
 import ModelRegistryPage from './ModelRegistryPage'
@@ -7,6 +15,7 @@ import PredictionsPage from './PredictionsPage'
 import ObservabilityPage from './ObservabilityPage'
 import DatasetManagementPage from './DatasetManagementPage'
 import './App.css'
+
 
 const navigation = [
   {
@@ -104,7 +113,106 @@ const API_BASE_URL = (
   import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
 ).replace(/\/$/, '')
 
+function LoginScreen({
+  onLogin,
+}: {
+  onLogin: (user: AuthUser) => void
+}) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    setLoading(true)
+
+    try {
+      const user = await login(email, password)
+      onLogin(user)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Login failed.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <main className="login-screen">
+      <form className="login-card" onSubmit={handleSubmit}>
+        <div className="brand-mark">M</div>
+        <h1>ModelOps Platform</h1>
+        <p>Sign in to your AI workspace</p>
+
+        <label htmlFor="login-email">Email</label>
+        <input
+          id="login-email"
+          type="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          autoComplete="username"
+          required
+        />
+
+        <label htmlFor="login-password">Password</label>
+        <input
+          id="login-password"
+          type="password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete="current-password"
+          required
+        />
+
+        {error && <p className="login-error" role="alert">{error}</p>}
+
+        <button className="primary-button" type="submit" disabled={loading}>
+          {loading ? 'Signing in...' : 'Sign in'}
+        </button>
+      </form>
+    </main>
+  )
+}
+
 function App() {
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null)
+  const [authChecking, setAuthChecking] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+
+    const validateSession = async () => {
+      if (!getToken()) {
+        setAuthChecking(false)
+        return
+      }
+
+      try {
+        const user = await getCurrentUser()
+        if (!cancelled) setAuthUser(user)
+      } catch {
+        logout()
+      } finally {
+        if (!cancelled) setAuthChecking(false)
+      }
+    }
+
+    void validateSession()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    const handleUnauthorized = () => setAuthUser(null)
+
+    window.addEventListener('modelops:unauthorized', handleUnauthorized)
+    return () => {
+      window.removeEventListener('modelops:unauthorized', handleUnauthorized)
+    }
+  }, [])
   const [activePage, setActivePage] = useState('Overview')
   const [activities, setActivities] = useState<Activity[]>([])
   const [activityLoading, setActivityLoading] = useState(true)
@@ -136,7 +244,7 @@ function App() {
     }
 
     const getJson = async <T,>(url: string): Promise<T> => {
-      const response = await fetch(`${API_BASE_URL}${url}`)
+      const response = await apiFetch(`${API_BASE_URL}${url}`)
 
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}: ${url}`)
@@ -337,7 +445,7 @@ function App() {
 
     const checkApi = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/health/live`)
+        const response = await apiFetch('/api/v1/activity?limit=10')
 
         if (!response.ok) {
           throw new Error(`Health check failed: HTTP ${response.status}`)
@@ -366,6 +474,14 @@ function App() {
   }, [])
 
   const isOverview = activePage === 'Overview'
+
+  if (authChecking) {
+    return <main className="login-screen">Checking session...</main>
+  }
+
+  if (!authUser) {
+    return <LoginScreen onLogin={setAuthUser} />
+  }
 
   return (
     <div className="app-shell">
@@ -450,7 +566,20 @@ function App() {
             >
               ♧
             </button>
-            <div className="user-avatar" title="Local development user">D</div>
+            <div className="user-info">
+              <span>{authUser.email}</span>
+              <span className="user-role">{authUser.role}</span>
+            </div>
+
+            <button
+              className="logout-button"
+              onClick={() => {
+                logout()
+                setAuthUser(null)
+              }}
+            >
+              Logout
+            </button>
           </div>
         </header>
 

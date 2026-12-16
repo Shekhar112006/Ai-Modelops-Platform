@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import './TrainingJobsPage.css'
+import { apiFetch } from './api'
 
 interface Project {
   id: string
@@ -86,7 +87,7 @@ function TrainingJobsPage() {
     setError('')
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_BASE_URL}/api/v1/projects/${projectId}/training-jobs`,
       )
 
@@ -113,7 +114,7 @@ function TrainingJobsPage() {
 
     async function fetchProjects() {
       try {
-        const response = await fetch(`${API_BASE_URL}/api/v1/projects`)
+        const response = await apiFetch(`${API_BASE_URL}/api/v1/projects`)
 
         if (!response.ok) {
           throw new Error(await getResponseError(response))
@@ -164,7 +165,7 @@ function TrainingJobsPage() {
       }
 
       try {
-        const response = await fetch(
+        const response = await apiFetch(
           `${API_BASE_URL}/api/v1/projects/${selectedProjectId}/training-jobs`,
         )
 
@@ -226,7 +227,7 @@ function TrainingJobsPage() {
     setSuccess('')
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_BASE_URL}/api/v1/projects/${selectedProjectId}/training-jobs`,
         {
           method: 'POST',

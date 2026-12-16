@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import './ModelRegistryPage.css'
+import { apiFetch } from './api'
 
 interface ModelVersion {
   name: string
@@ -87,7 +88,7 @@ function ModelRegistryPage() {
     setError('')
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/registry/models`)
+      const response = await apiFetch(`${API_BASE_URL}/api/v1/registry/models`)
 
       if (!response.ok) {
         throw new Error(await readError(response))
@@ -140,7 +141,7 @@ function ModelRegistryPage() {
         setSelectedVersion(null)
 
         try {
-          const response = await fetch(
+          const response = await apiFetch(
             `${API_BASE_URL}/api/v1/registry/models/${encodeURIComponent(selectedModelName)}/versions`,
           )
 
@@ -187,7 +188,7 @@ async function showVersionDetails(version: ModelVersion) {
   setSelectedVersion(null)
 
   try {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/v1/registry/models/${encodeURIComponent(version.name)}/versions/${encodeURIComponent(version.version)}`,
     )
 

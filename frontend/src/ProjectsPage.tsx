@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import './ProjectsPage.css'
+import { apiFetch } from './api'
 
 interface Project {
   id: string
@@ -56,7 +57,7 @@ function ProjectsPage() {
     setError('')
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/projects`)
+      const response = await apiFetch(`${API_BASE_URL}/api/v1/projects`)
 
       if (!response.ok) {
         throw new Error(`Unable to load projects (HTTP ${response.status}).`)
@@ -83,7 +84,7 @@ function ProjectsPage() {
 
     async function fetchInitialProjects() {
       try {
-        const response = await fetch(`${API_BASE_URL}/api/v1/projects`)
+        const response = await apiFetch(`${API_BASE_URL}/api/v1/projects`)
 
         if (!response.ok) {
           throw new Error(
@@ -160,7 +161,7 @@ function ProjectsPage() {
     setSubmitting(true)
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/projects`, {
+      const response = await apiFetch(`${API_BASE_URL}/api/v1/projects`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import './DatasetManagementPage.css'
+import { apiFetch } from './api'
 
 interface Project {
   id: string
@@ -134,7 +135,7 @@ function DatasetManagementPage() {
     setError('')
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/projects`)
+      const response = await apiFetch(`${API_BASE_URL}/api/v1/projects`)
 
       if (!response.ok) {
         throw new Error(await getResponseError(response))
@@ -179,7 +180,7 @@ function DatasetManagementPage() {
     setValidationReport(null)
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_BASE_URL}/api/v1/projects/${projectId}/datasets`,
       )
 
@@ -225,7 +226,7 @@ function DatasetManagementPage() {
     setError('')
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_BASE_URL}/api/v1/datasets/${datasetId}/preview?limit=10`,
       )
 
@@ -256,7 +257,7 @@ function DatasetManagementPage() {
     setSuccess('')
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_BASE_URL}/api/v1/datasets/${selectedDatasetId}/validate`,
       )
 
@@ -338,7 +339,7 @@ function DatasetManagementPage() {
     setUploading(true)
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_BASE_URL}/api/v1/projects/${selectedProjectId}/datasets`,
         {
           method: 'POST',

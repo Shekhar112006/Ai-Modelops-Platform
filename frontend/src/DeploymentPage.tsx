@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import './DeploymentPage.css'
+import { apiFetch } from './api'
 
 interface Project {
   id: string
@@ -76,7 +77,7 @@ function DeploymentPage() {
     setProjectError('')
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/projects`)
+      const response = await apiFetch(`${API_BASE_URL}/api/v1/projects`)
 
       if (!response.ok) {
         throw new Error(await readError(response))
@@ -119,7 +120,7 @@ function DeploymentPage() {
     setDeploymentError('')
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_BASE_URL}/api/v1/projects/${encodeURIComponent(projectId)}/deployments`,
       )
 
