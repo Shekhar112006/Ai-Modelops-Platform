@@ -232,6 +232,8 @@ function App() {
   const [serviceHealthError, setServiceHealthError] =
     useState<string | null>(null)
   useEffect(() => {
+    if (!authUser) return
+
     let cancelled = false
 
     type ProjectSummary = {
@@ -349,10 +351,10 @@ function App() {
       cancelled = true
       window.clearInterval(intervalId)
     }
-  }, [])
+  }, [authUser])
 
 
-    // Service health monitoring
+  // Service health monitoring
   useEffect(() => {
     let cancelled = false
 
@@ -398,13 +400,13 @@ function App() {
   }, [])
   // Recent activity monitoring
   useEffect(() => {
+    if (!authUser) return
+
     let cancelled = false
 
     const loadActivities = async () => {
       try {
-        const response = await fetch(
-          `${API_BASE_URL}/api/v1/activity?limit=10`,
-        )
+        const response = await apiFetch('/api/v1/activity?limit=10')
 
         if (!response.ok) {
           throw new Error(`HTTP ${response.status}`)
@@ -437,7 +439,7 @@ function App() {
       cancelled = true
       window.clearInterval(intervalId)
     }
-  }, [])
+  }, [authUser])
 
   // API liveness monitoring
   useEffect(() => {
@@ -445,7 +447,7 @@ function App() {
 
     const checkApi = async () => {
       try {
-        const response = await apiFetch('/api/v1/activity?limit=10')
+        const response = await fetch(`${API_BASE_URL}/health/live`)
 
         if (!response.ok) {
           throw new Error(`Health check failed: HTTP ${response.status}`)
@@ -673,8 +675,8 @@ function App() {
                         : serviceHealthError
                           ? 'CHECK UNAVAILABLE'
                           : Object.values(serviceHealth).every(
-                              (value) => value === 'healthy',
-                            )
+                            (value) => value === 'healthy',
+                          )
                             ? 'ALL SYSTEMS OPERATIONAL'
                             : 'SERVICE DEGRADED'}
                     </span>
@@ -694,13 +696,12 @@ function App() {
                         </div>
                         <span className="service-status">
                           <span
-                            className={`status-dot ${
-                              serviceHealth[service.key] === 'healthy'
+                            className={`status-dot ${serviceHealth[service.key] === 'healthy'
                                 ? 'status-dot-success'
                                 : serviceHealth[service.key] === 'unhealthy'
                                   ? 'status-dot-error'
                                   : 'status-dot-muted'
-                            }`}
+                              }`}
                           />
                           {serviceHealthLoading
                             ? 'Checking'

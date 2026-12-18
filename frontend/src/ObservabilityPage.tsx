@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import './ObservabilityPage.css'
+import { apiFetch } from './api'
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
@@ -188,11 +189,11 @@ function ObservabilityPage() {
         prometheusTargetsResult,
         prometheusMetricsResult,
       ] = await Promise.allSettled([
-        fetch(`${API_BASE_URL}/health/live`, { cache: 'no-store' }),
-        fetch(`${API_BASE_URL}/health/ready`, { cache: 'no-store' }),
-        fetch(`${API_BASE_URL}/metrics`, { cache: 'no-store' }),
-        fetch('/prometheus/api/v1/targets', { cache: 'no-store' }),
-        fetch(
+        apiFetch(`${API_BASE_URL}/health/live`, { cache: 'no-store' }),
+        apiFetch(`${API_BASE_URL}/health/ready`, { cache: 'no-store' }),
+        apiFetch(`${API_BASE_URL}/metrics`, { cache: 'no-store' }),
+        apiFetch('/prometheus/api/v1/targets', { cache: 'no-store' }),
+        apiFetch(
           '/prometheus/api/v1/query?query=' +
           encodeURIComponent(
             '{__name__=~"modelops_model_server_predictions_total|modelops_model_server_inference_duration_seconds_count|modelops_model_server_inference_duration_seconds_sum|modelops_model_server_drift_checks_total|modelops_model_server_drifted_features_count|modelops_model_server_drifted_features_sum|modelops_celery_task_executions_total|modelops_celery_task_failures_total|modelops_celery_tasks_in_progress"}',
